@@ -15,9 +15,11 @@
     var t = (el.textContent || '').trim();
     return (t === '—' || t === '-') ? '' : t;
   }
+  // เลขใบเป็นแหล่งความจริงเดียว — QR บนหัวใบวาดจากตรงนี้ที่เดียว จะได้ไม่มีทางเป็นคนละเลขกัน
   function setFormNo(n) {
     var el = q('[data-f="formNo"]');
     if (el) el.textContent = n || '—';
+    if (typeof renderFormQr === 'function') renderFormQr(n);
   }
   // _rev = โทเคนเวอร์ชันของแถว (เก็บบน span เลขฟอร์ม) ใช้ตรวจว่ามีคนแก้แซงก่อนบันทึก
   function getRev() {
@@ -37,6 +39,17 @@
   function setOp(v) {
     var el = q('[data-f="formNo"]');
     if (el) el.setAttribute('data-op', v || '');
+  }
+  // _base = ลายนิ้วมือของสำเนาในที่เก็บกลาง ตอนที่ใบนี้ถูกโหลดขึ้นจอ
+  // เจ้าหน้าที่แก้ทีละช่องจากตารางรายงานได้ตลอดเวลา — เปิดใบค้างไว้แล้วกดบันทึกคือทับงานเขาทั้งหมด
+  // ส่งค่านี้ไปด้วยทุกครั้ง main จะได้รู้ว่าเราเห็นใบรุ่นไหนอยู่ (ดู consult-store.saveConflict)
+  function getBase() {
+    var el = q('[data-f="formNo"]');
+    return el ? (el.getAttribute('data-base') || '') : '';
+  }
+  function setBase(v) {
+    var el = q('[data-f="formNo"]');
+    if (el) el.setAttribute('data-base', v || '');
   }
 
   function labelOf(checkbox) {
@@ -89,6 +102,10 @@
   // เติมข้อมูลที่ดึงกลับมาลงฟอร์ม
   function apply(o) {
     var s = scope();
+    // AN ไม่ได้อยู่ในชีต — แถวที่ดึงมาจากชีตจึงไม่มีค่านี้ติดมาด้วย
+    // ใบคนละใบ = ต้องล้าง AN ของใบก่อนทิ้ง (ไม่งั้นติดค้างไปอยู่บนใบใหม่)
+    // ใบเดิม (เช่นโหลดทับตอนชนกัน) = คงค่าที่โชว์อยู่ไว้
+    var keepAn = String((o && o.formNo) || '') === getFormNo() ? anValue() : '';
     var set = function (sel, v) { var e = q(sel, s); if (e) e.value = v || ''; };
     set('[data-f="date"]', o.date);
     set('[data-f="hn"]', o.hn);
@@ -103,6 +120,7 @@
     setFormNo(o.formNo);
     setRev(o._rev);
     setOp('');
+    setAn(o.an != null ? o.an : keepAn);
 
     qa('[data-f="ptype"]', s).forEach(function (c) {
       c.checked = (o.ptype || '').indexOf(c.getAttribute('data-v')) >= 0;
@@ -169,10 +187,83 @@
     return false;
   }
 
-  // บันทึก: ถ้ามีเลขฟอร์มแล้ว = อัปเดตแถวเดิม, ถ้ายังไม่มี = สร้างแถวใหม่ + Sheet ออกเลข
+  // เก็บสำเนาใบลงที่เก็บกลาง "หลังบันทึกขึ้น Sheet สำเร็จ" — ใช้เฉพาะทางเดิม (เปิดเว็บเดี่ยว ๆ ไม่มีสะพาน)
+  // เปิดจาก PharmOne จะไม่ผ่านทางนี้แล้ว: เขียนลงแชร์ก่อนแล้วชีตตามทีหลัง (ดู shareFirst / consult-sync.js)
+  // ล้มก็ไม่กระทบการบันทึกหลัก — ทางนี้ชีตเป็นที่เดียวที่มีใบอยู่แล้ว
+  function keepCopy(row) {
+    if (!(window.pharmoneSide && window.pharmoneSide.saveCopy)) return;
+    Promise.resolve().then(function () { return window.pharmoneSide.saveCopy(row); })
+      .then(function (r) {
+        if (r && r.ok === false) toast('บันทึกลง Sheet แล้ว แต่เก็บสำเนาที่ส่วนกลางไม่สำเร็จ: ' + r.error);
+      })
+      .catch(function (err) { toast('บันทึกลง Sheet แล้ว แต่เก็บสำเนาที่ส่วนกลางไม่สำเร็จ: ' + err.message); });
+  }
+
+  // ── แชร์เป็นต้นฉบับ ชีตเป็นสำเนาไว้ทำรายงาน (ผู้ใช้เคาะ 29 พ.ย. 2569) ──
+  // เขียนใบลงที่เก็บกลางให้เสร็จก่อน (~0.1 วิ) แล้วให้ js/consult-sync.js ส่งขึ้นชีตเบื้องหลัง
+  // เปิดเว็บเดี่ยว ๆ (ไม่มีสะพาน) = ไม่มีที่เก็บกลาง ต้องใช้ทางเดิม คือยิงชีตตรงแล้วรอ (1.6–56 วิ)
+  function shareFirst() {
+    return !!(window.pharmoneSide && window.pharmoneSide.issue && window.ConsultSync);
+  }
+
+  // ใบใหม่: ขอเลขจากที่เก็บกลาง + เขียนใบลงไป ในจังหวะเดียว
+  function issueToShare(data, silent) {
+    return Promise.resolve().then(function () { return window.pharmoneSide.issue(data); })
+      .then(function (r) {
+        if (!r || !r.ok) return issueFallback(data, silent, (r && r.error) || 'ไม่ทราบสาเหตุ');
+        var no = (r.data && r.data.formNo) || '';
+        setFormNo(no);
+        setRev('');
+        setBase((r.data && r.data.stamp) || '');
+        if (!silent) toast('บันทึกแล้ว · เลขฟอร์ม ' + no);
+        window.ConsultSync.push(Object.assign({}, data, { formNo: no, sheetNew: true }));
+        return no;
+      }, function (err) { return issueFallback(data, silent, err.message); });
+  }
+
+  // ที่เก็บกลางเข้าไม่ถึง (แชร์ล่ม/เน็ตใน รพ. มีปัญหา) — ยังต้องออกเลขแล้วพิมพ์ใบส่งหอให้ได้
+  // ถอยไปใช้ทางเดิม: ให้ชีตออกเลขให้ ช้ากว่ามาก (1.6–56 วิ) แต่ดีกว่าพิมพ์ใบไม่ได้เลย
+  // สำเนาลงแชร์ตามเก็บทีหลังด้วย keepCopy เหมือนทางเดิมทุกอย่าง
+  function issueFallback(data, silent, why) {
+    if (!url()) { alert('ออกเลข/บันทึกไม่สำเร็จ: ' + why); return null; }
+    toast('ที่เก็บกลางมีปัญหา — ขอเลขจากชีตแทน (อาจช้า)');
+    return saveViaSheet(data, silent);
+  }
+
+  // ใบที่มีเลขแล้ว: ทับสำเนาในที่เก็บกลาง แล้วส่งขึ้นชีตตามไป
+  // force = ผู้ใช้ตอบในกล่องถามแล้วว่าให้ทับ (ครั้งแรกส่ง _base ไปให้ main ตรวจว่ามีใครแก้แซงไหม)
+  function saveToShare(data, silent, force) {
+    var body = Object.assign({}, data, { _base: getBase() });
+    if (force) body._force = true;
+    return Promise.resolve().then(function () { return window.pharmoneSide.saveCopy(body); })
+      .then(function (r) {
+        if (r && r.ok === false && r.error === 'conflict') {
+          if (!(window.ConsultAsk && window.ConsultAsk.overwrite)) {
+            alert('ใบนี้ถูกผู้อื่นแก้ไปแล้ว — ดึงใบขึ้นมาใหม่ก่อนบันทึก');
+            return null;
+          }
+          return window.ConsultAsk.overwrite(r.data).then(function (yes) {
+            return yes ? saveToShare(data, silent, true) : null;
+          });
+        }
+        if (!r || !r.ok) { alert('บันทึกไม่สำเร็จ: ' + ((r && r.error) || 'ไม่ทราบสาเหตุ')); return null; }
+        setBase((r.data && r.data.stamp) || '');
+        if (!silent) toast('อัปเดตแล้ว · เลขฟอร์ม ' + data.formNo);
+        window.ConsultSync.push(Object.assign({}, data, { sheetNew: !!(r.data && r.data.sheetNew) }));
+        return data.formNo;
+      }, function (err) { alert('บันทึกไม่สำเร็จ: ' + err.message); return null; });
+  }
+
+  // บันทึก: ถ้ามีเลขฟอร์มแล้ว = อัปเดตแถวเดิม, ถ้ายังไม่มี = ออกเลขใหม่
   // (ตรวจช่องจำเป็นแล้วที่ปุ่มก่อนเรียกฟังก์ชันนี้)
   function save(silent) {
     var data = collect();
+    if (shareFirst()) return getFormNo() ? saveToShare(data, silent) : issueToShare(data, silent);
+    return saveViaSheet(data, silent);
+  }
+
+  // ทางเดิม: ยิงชีตแล้วรอ (ใช้ตอนเปิดเว็บเดี่ยว ๆ และตอนที่เก็บกลางล่ม)
+  function saveViaSheet(data, silent) {
     if (!getOp()) setOp(ConsultApi.newOp());
     data._op = getOp();
     return ConsultApi.post(data).then(function (r) {
@@ -180,6 +271,7 @@
       if (r && r.ok) {
         setFormNo(r.formNo);
         setRev(r.rev);
+        keepCopy(Object.assign({}, data, { formNo: r.formNo }));
         if (!silent) toast((r.mode === 'update' ? 'อัปเดตแล้ว' : 'บันทึกแล้ว') + ' · เลขฟอร์ม ' + r.formNo);
         return r.formNo;
       }
@@ -197,12 +289,28 @@
     });
   }
 
+  // เวลาพิมพ์ = จุดเริ่มนับ "หอส่งใบคืนภายใน 24 ชม." (ผู้ใช้สั่ง 10 ธ.ค. 2569)
+  // ยิงหลัง window.print() เสมอ แล้วไม่รอผล: การเก็บเวลาพิมพ์พลาดห้ามขั้นการพิมพ์เด็ดขาด
+  // (หน้าเว็บเดี่ยว ๆ ไม่มี pharmoneSide = ไม่เก็บ ไม่พัง)
+  function notePrinted(no) {
+    var f = String(no || getFormNo() || '').trim();
+    if (!f || !(window.pharmoneSide && window.pharmoneSide.printed)) return;
+    Promise.resolve().then(function () { return window.pharmoneSide.printed(f); })
+      .catch(function () { /* เก็บเวลาพิมพ์ไม่ได้ กระดาษออกไปแล้ว ห้ามรบกวนคนกดปุ่ม */ });
+  }
+
   // ออกเลขตอนปริ้น: ถ้ายังไม่มีเลข ให้บันทึก(ออกเลข)ก่อน แล้วค่อยพิมพ์
   function issueAndPrint() {
-    if (getFormNo() || !url()) { window.print(); return Promise.resolve(); }
+    // มีที่เก็บกลาง = ออกเลขได้เองแม้ยังไม่ได้ตั้ง URL ชีต (ชีตตามไปทีหลัง)
+    if (getFormNo() || (!url() && !shareFirst())) {
+      window.print();
+      notePrinted();
+      return Promise.resolve();
+    }
     return save(true).then(function (no) {
       if (!no && !window.confirm('ออกเลข/บันทึกไม่สำเร็จ — พิมพ์โดยไม่มีเลขฟอร์มหรือไม่?')) return;
       window.print();
+      notePrinted(no);
     });
   }
 
@@ -236,19 +344,39 @@
   }
 
   // ===== modal ดึงข้อมูลผู้ป่วย (ดึงจาก server ล่าสุด 10, ค้นหาผ่าน server) =====
-  function renderRecords(rows) {
+  // สถานะรับใบคืนมีเฉพาะใบที่มีสำเนาบนแชร์ (ใบที่ค้นเจอในชีตเฉย ๆ ไม่มีสถานะให้โชว์)
+  function backHtml(r) {
+    if (!r._store) return '';
+    if (r.returnedAt) return ' · <span class="rec-back rb-ok">✓ รับคืนแล้ว</span>';
+    return ' · <span class="rec-back rb-wait">● ยังไม่ได้รับใบคืน</span>';
+  }
+
+  function renderRecords(rows, meta) {
     var box = document.getElementById('loadList');
     if (!box) return;
     if (!rows || !rows.length) { box.innerHTML = '<div class="modal-empty">ไม่พบรายการ</div>'; return; }
-    box.innerHTML = '';
+    var head = (meta && window.ConsultFind && window.ConsultFind.meta) ? window.ConsultFind.meta(meta) : '';
+    box.innerHTML = head ? '<div class="modal-note">' + esc(head) + '</div>' : '';
     rows.forEach(function (r) {
       var div = document.createElement('div');
       div.className = 'rec';
-      var sub = [r.date, r.ptype].filter(Boolean).join(' · ');
+      var sub = [r.date, r.ptype, r.ward].filter(Boolean).join(' · ');
       div.innerHTML = '<span class="rec-no">' + esc(r.formNo) + '</span>' +
         '<div class="rec-main"><div class="rec-name">' + esc(r.name || '(ไม่ระบุชื่อ)') +
-        '</div><div class="rec-sub">' + esc(sub) + '</div></div>';
-      div.addEventListener('click', function () { apply(r); closeModal(); });
+        '</div><div class="rec-sub">' + esc(sub) + backHtml(r) + '</div></div>';
+      div.addEventListener('click', function () {
+        if (r._store) {
+          // ใบจากสำเนาบนแชร์ส่งมาแค่ช่องที่ใช้โชว์ — ดึงของจริงผ่านทางเดียวกับแผงประวัติ
+          // (ทางนั้นรอ _rev จากชีตก่อน บันทึกทับงานคนอื่นไม่ได้) · ห้ามยิง consult:loaded ตัวนั้นจะยกเลิกการดึง
+          closeModal();
+          if (typeof consultOpenForm === 'function') consultOpenForm(r.formNo);
+          return;
+        }
+        apply(r);
+        // บอก module อื่นว่าใบบนจอเปลี่ยนด้วยทางนี้แล้ว (consult-open.js เลิกรอชีตของใบก่อนหน้า)
+        document.dispatchEvent(new Event('consult:loaded'));
+        closeModal();
+      });
       box.appendChild(div);
     });
   }
@@ -259,6 +387,18 @@
     var seq = ++_searchSeq;
     var box = document.getElementById('loadList');
     if (box) box.innerHTML = '<div class="modal-empty">' + (q ? 'กำลังค้นหา…' : 'กำลังโหลด…') + '</div>';
+    // เปิดจาก PharmOne = ค้นจากสำเนาใบบนแชร์ (ชีตช้า 2.5–56 วิ และค้น AN ไม่ได้เพราะไม่มีคอลัมน์ AN)
+    var store = (q && window.ConsultFind && window.ConsultFind.search) ? window.ConsultFind.search(q) : null;
+    if (store) {
+      store.then(function (d) {
+        if (seq !== _searchSeq) return;
+        renderRecords((d.rows || []).map(function (r) { r._store = true; return r; }), d);
+      }).catch(function (err) {
+        if (seq !== _searchSeq) return;
+        if (box) box.innerHTML = '<div class="modal-empty">ค้นไม่สำเร็จ: ' + esc(err.message) + '</div>';
+      });
+      return;
+    }
     getList(q).then(function (r) {
       if (seq !== _searchSeq) return;
       renderRecords((r && r.ok && r.rows) ? r.rows : []);
@@ -268,14 +408,16 @@
     });
   }
 
-  function openModal() {
+  // q = คำค้นตั้งต้นจากช่องบนแถบ (js/consult-find.js) — ไม่ส่งมา = รายการล่าสุดเหมือนกดปุ่มดึงใบ
+  function openModal(q) {
     if (!url()) { alert('ยังไม่ได้ตั้งค่า URL ใน js/config.js'); return; }
     var m = document.getElementById('loadModal');
     if (!m) return;
+    var pre = String(q || '');
     m.style.display = 'flex';
     var search = document.getElementById('loadSearch');
-    if (search) { search.value = ''; search.focus(); }
-    searchRecords('');
+    if (search) { search.value = pre; search.focus(); search.select(); }
+    searchRecords(pre);
   }
 
   function closeModal() {
@@ -289,7 +431,7 @@
     var bs = document.getElementById('btnSave');
     if (bs) bs.addEventListener('click', function () { if (checkValid()) runExclusive(bs, 'กำลังบันทึก…', function () { return save(false); }); });
     var bl = document.getElementById('btnLoad');
-    if (bl) bl.addEventListener('click', openModal);
+    if (bl) bl.addEventListener('click', function () { openModal(''); });
 
     var lc = document.getElementById('loadModalClose');
     if (lc) lc.addEventListener('click', closeModal);
@@ -302,15 +444,35 @@
         searchTimer = setTimeout(function () { searchRecords(v); }, 350); // debounce กันยิง server ทุกตัวอักษร
       });
     }
-    var ov = document.getElementById('loadModal');
-    if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) closeModal(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 
-    document.addEventListener('consult:cleared', function () { setRev(''); setOp(''); });
+    // ล้างใบแล้ว QR ของใบเก่าต้องหายไปด้วย (doClear เขียน span เลขใบตรง ๆ ไม่ผ่าน setFormNo)
+    document.addEventListener('consult:cleared', function () { setRev(''); setOp(''); setBase(''); setFormNo(''); });
 
     loadPharmacists();
     loadWards();
   }
+
+  // js/prefill.js เติมฟอร์มด้วยตัวเดียวกับปุ่ม "ดึงด้วยเลขฟอร์ม" — ตัวเติมมีชุดเดียว จะได้ไม่เพี้ยนกัน
+  // AN บนใบ (ผู้ใช้สั่ง 1 ธ.ค. 2569) — กรอกเองไม่ได้ และไม่ได้อยู่ใน 15 ช่องที่ส่งขึ้นชีต
+  // ใบใหม่: มาจากการนอนที่แผงข้างกำลังโชว์ · ใบเก่า: มาจากสำเนาบนแชร์ (ชีตไม่มีคอลัมน์ AN)
+  function anValue() {
+    var el = q('[data-f="an"]');
+    return el ? el.value.trim() : '';
+  }
+  function setAn(v) {
+    var el = q('[data-f="an"]');
+    if (el) el.value = v == null ? '' : String(v);
+  }
+
+  // setRev/getFormNo: consult-open.js ใช้ตอนดึงใบเก่ามาแก้ — รับ _rev จากชีตมาแปะใบที่โชว์อยู่
+  window.ConsultForm = {
+    apply: apply, collect: collect, validate: validate,
+    setRev: setRev, getFormNo: getFormNo, setAn: setAn, setBase: setBase, getBase: getBase,
+  };
+
+  // ช่องค้นหาบนแถบบน (js/consult-find.js) สั่งเปิดหน้าต่างผลค้นหาพร้อมคำค้นที่พิมพ์มา
+  window.ConsultLoad = { open: openModal, search: searchRecords };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

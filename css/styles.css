@@ -13,8 +13,15 @@
   src: url("../assets/fonts/THSarabunNew-Bold.woff2") format('woff2');
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: #f1f5f9; font-family: 'TH Sarabun New', 'Sarabun', sans-serif; }
-input, textarea, button, select { font-family: 'TH Sarabun New', 'Sarabun', sans-serif; }
+/* ฟอนต์ 2 ชุด: UI เป็นค่าตั้งต้น · กระดาษเป็นข้อยกเว้นเฉพาะ .sheet
+   TH Sarabun เล็กกว่า Sarabun ที่ px เท่ากัน อ่านบนจอยาก — ใช้เฉพาะของที่พิมพ์ออกไปกับใบ */
+:root {
+  --ui-font: 'Sarabun', 'Leelawadee UI', 'Segoe UI', Tahoma, sans-serif;
+  --paper-font: 'TH Sarabun New', 'Sarabun', sans-serif;
+}
+body { margin: 0; background: #f1f5f9; font-family: var(--ui-font); }
+.sheet { font-family: var(--paper-font); }
+input, textarea, button, select { font-family: inherit; }
 textarea { resize: none; }
 /* เส้นบรรทัดในกล่องข้อความ: วาดเป็น element เส้นประจริง (border) ไม่ใช่ background ปูซ้ำ
    เพื่อให้พิมพ์ออกมาเหมือนหน้าจอเป๊ะ (background ปูซ้ำเกิด artifact ขอบบนตอน print-to-PDF)
@@ -23,12 +30,110 @@ textarea { resize: none; }
 .ruled-lines { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .ruled-lines i { display: block; height: 26px; border-bottom: 1px dotted #111; }
 .page-wrap { min-height: 100vh; padding: 0 0 48px; }
-.app-header { width: 794px; max-width: 100%; margin: 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 24px 8px 6px; }
-.app-header .titles { min-width: 0; }
-.app-header h1 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; color: #0f766e; }
-.app-header h1 svg { width: 26px; height: 26px; flex: 0 0 auto; color: #0d9488; }
-.app-header .subtitle { margin: 4px 0 0; font-size: 14px; color: #64748b; }
-.app-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+/* ── แถบชื่อเรื่อง + ปุ่มของใบ: เต็มความกว้างหน้าต่าง ค้างอยู่บนสุด (ผู้ใช้กำหนด 3 พ.ย. 2569) ── */
+.top-bar {
+  position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; padding: 10px 18px;
+  background: #f0fdfa; border-bottom: 1px solid #99f6e4;
+}
+/* หัวเรื่องกินที่ว่างทั้งหมด = ช่องค้นหา/ป้าย/ปุ่มของใบ ถูกดันไปชิดขวา (ผู้ใช้สั่ง 29 พ.ย. 2569) */
+.top-bar .titles { flex: 1 1 auto; min-width: 0; }
+.top-bar h1 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 18px; line-height: 1.25; font-weight: 700; color: #0f766e; }
+.top-bar h1 svg { width: 22px; height: 22px; flex: 0 0 auto; color: #0d9488; }
+.top-bar .subtitle { margin: 2px 0 0; font-size: 12.5px; color: #475569; }
+.top-tabs { position: sticky; top: 0; z-index: 59; display: flex; gap: 4px; padding: 6px 18px 0;
+  background: #fff; border-bottom: 1px solid #e2e8f0; }
+/* อยู่ในใบ = ไม่มีแถบนี้ — display ของคลาสชนะ [hidden] ของเบราว์เซอร์ ต้องสั่งเอง */
+.top-tabs[hidden] { display: none !important; }
+.top-tab { margin-bottom: -1px; padding: 6px 20px; font: inherit; font-size: 13.5px; font-weight: 700;
+  cursor: pointer; color: #64748b; background: #f8fafc;
+  border: 1px solid #e2e8f0; border-bottom-color: #e2e8f0; border-radius: 9px 9px 0 0; }
+.top-tab:hover { background: #f0fdfa; color: #0f766e; }
+.top-tab.on { background: #fff; border-color: #99f6e4; border-bottom-color: #fff; color: #0f766e; }
+.tt-sp { flex: 1 1 auto; }   /* หน้าตั้งค่าไปชิดขวา แยกจากแท็บรายการใบ (ผู้ใช้สั่ง 10 ธ.ค. 2569) */
+/* ── ตัวเลื่อนขึ้นลงของแผง/ตาราง/หน้าตั้งค่า (ผู้ใช้สั่ง 10 ธ.ค. 2569) ──
+   แถบเลื่อนของ Windows หนาและสีทึบ ตัดกับโทนเขียวของเครื่องมือ — ทำเป็นแถบบางสีเทา/เขียวแทน
+   เฉพาะกล่องเครื่องมือ ไม่แตะกระดาษใบ (กระดาษไม่มีแถบเลื่อนของตัวเองอยู่แล้ว) */
+.page-wrap, .side-body, .side-rail, .cl-twrap, .set-page, .set-body, .modal-card, .cv-body {
+  scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;
+}
+.page-wrap::-webkit-scrollbar, .side-body::-webkit-scrollbar, .side-rail::-webkit-scrollbar,
+.cl-twrap::-webkit-scrollbar, .set-page::-webkit-scrollbar, .set-body::-webkit-scrollbar,
+.modal-card::-webkit-scrollbar, .cv-body::-webkit-scrollbar { width: 10px; height: 10px; }
+.page-wrap::-webkit-scrollbar-track, .side-body::-webkit-scrollbar-track,
+.side-rail::-webkit-scrollbar-track, .cl-twrap::-webkit-scrollbar-track,
+.set-page::-webkit-scrollbar-track, .set-body::-webkit-scrollbar-track,
+.modal-card::-webkit-scrollbar-track, .cv-body::-webkit-scrollbar-track { background: transparent; }
+.page-wrap::-webkit-scrollbar-thumb, .side-body::-webkit-scrollbar-thumb,
+.side-rail::-webkit-scrollbar-thumb, .cl-twrap::-webkit-scrollbar-thumb,
+.set-page::-webkit-scrollbar-thumb, .set-body::-webkit-scrollbar-thumb,
+.modal-card::-webkit-scrollbar-thumb, .cv-body::-webkit-scrollbar-thumb {
+  background: #cbd5e1; border: 3px solid transparent; background-clip: content-box; border-radius: 999px;
+}
+.page-wrap::-webkit-scrollbar-thumb:hover, .side-body::-webkit-scrollbar-thumb:hover,
+.side-rail::-webkit-scrollbar-thumb:hover, .cl-twrap::-webkit-scrollbar-thumb:hover,
+.set-page::-webkit-scrollbar-thumb:hover, .set-body::-webkit-scrollbar-thumb:hover,
+.modal-card::-webkit-scrollbar-thumb:hover, .cv-body::-webkit-scrollbar-thumb:hover { background: #2dd4bf; background-clip: content-box; }
+
+/* ── ช่องค้นหาใบ Consult บนแถบบน (js/consult-find.js) — ยิง QR ใบที่หอส่งคืนเข้าช่องนี้ได้ด้วย ──
+   ไม่ได้อยู่ใน .app-actions เพราะกลุ่มนั้นถูกซ่อนตอนอยู่แท็บรายงาน/ตั้งค่า แต่ช่องนี้ต้องยิงได้ทุกแท็บ
+   flex-basis ตั้งไว้ให้หดได้ก่อนปุ่ม (ปุ่มของใบอ่านออกไม่ได้ถ้าโดนบีบ) */
+.bar-find {
+  flex: 0 1 274px; min-width: 150px; padding: 9px 12px; font: inherit; font-size: 13.5px;
+  color: #334155; background: #fff; border: 1px solid #99f6e4; border-radius: 10px; outline: none;
+}
+.bar-find::placeholder { color: #94a3b8; }
+.bar-find:focus { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+/* ใบที่ยังไม่ขึ้นชีต (js/consult-sync.js) — ปกติซ่อนอยู่ โผล่เฉพาะตอนมีใบค้าง */
+.sync-chip {
+  flex: 0 0 auto; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid #fcd34d; background: #fffbeb; color: #92400e;
+}
+.sync-chip[hidden] { display: none !important; }
+.sync-chip:hover { background: #fef3c7; }
+.sync-chip.sc-busy { border-color: #5eead4; background: #f0fdfa; color: #115e59; }
+.sync-chip.sc-bad { border-color: #f87171; background: #fef2f2; color: #991b1b; }
+/* ผลการยิง QR / คำทักของช่องค้นหา — บรรทัดเต็มของตัวเองในแถบบน เหมือน .open-bar */
+.find-note {
+  flex: 1 1 100%; margin: 2px 0 0; padding: 7px 12px; border-radius: 9px;
+  font-size: 13.5px; line-height: 1.45; background: #fff; border: 1px solid #e2e8f0; color: #334155;
+}
+.find-note[hidden] { display: none !important; }
+.find-note.fn-ok { background: #f0fdfa; border-color: #5eead4; color: #115e59; }
+.find-note.fn-warn { background: #fef3c7; border-color: #f59e0b; color: #78350f; }
+.find-note.fn-err { background: #fef2f2; border-color: #f87171; color: #991b1b; }
+/* ── แถบของใบที่กำลังเขียน (ผู้ใช้เลือกแบบนี้ 10 ธ.ค. 2569) ──
+   แยกออกจากแถบชื่อเรื่อง: ชื่อเรื่อง/ช่องค้นหาอยู่ชั้นบน · ของที่ "ลงมือกับใบ" อยู่ชั้นนี้ชั้นเดียว
+   ขึ้นเฉพาะตอนอยู่ในใบ — หน้าหลัก (ตารางใบ) ไม่มีปุ่มพวกนี้ให้กดผิด */
+.form-bar {
+  position: sticky; top: 0; z-index: 58; display: flex; align-items: center; gap: 10px;
+  padding: 7px 18px; background: #fff; border-bottom: 1px solid #e2e8f0;
+}
+.form-bar[hidden] { display: none !important; }
+.form-bar .open-bar { flex: 1 1 auto; min-width: 0; margin: 0; }
+.app-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; margin-left: auto; }
+.app-actions[hidden] { display: none !important; }   /* หน้าตั้งค่าไม่มีปุ่มของใบ — display:flex ชนะ [hidden] ถ้าไม่สั่ง */
+/* ── แถบสถานะ "ดึงใบเก่ามาแก้" (js/consult-open.js) ──
+   flex-basis:100% = ลงบรรทัดใหม่ของแถบบน (แถบบน flex-wrap อยู่แล้ว) ไม่ไปบีบปุ่มของใบ
+   อยู่ในแถบบนที่ sticky จึงเห็นคู่กับปุ่มบันทึกเสมอ — คนจะได้รู้ว่าทำไมปุ่มกดไม่ได้ */
+.open-bar {
+  flex: 1 1 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 2px 0 0; padding: 7px 8px 7px 12px; border-radius: 9px;
+  font-size: 13.5px; line-height: 1.45; background: #fff; border: 1px solid #e2e8f0; color: #334155;
+}
+.open-bar[hidden] { display: none !important; }
+.open-bar > span { flex: 1 1 auto; min-width: 220px; }
+.open-bar.ob-ready { background: #f0fdfa; border-color: #5eead4; color: #115e59; }
+.open-bar.ob-ask, .open-bar.ob-diff, .open-bar.ob-new,
+.open-bar.ob-kept, .open-bar.ob-err, .open-bar.ob-gone {
+  background: #fef3c7; border-color: #f59e0b; color: #78350f;
+}
+.ob-b { cursor: pointer; flex: 0 0 auto; padding: 5px 12px; border-radius: 8px; font: inherit;
+  font-weight: 600; border: 1px solid #0f766e; background: #0f766e; color: #fff; }
+.ob-b:hover { background: #115e59; }
+.open-bar .ob-b + .ob-b { border-color: #cbd5e1; background: #fff; color: #475569; font-weight: 500; }
+.open-bar .ob-b + .ob-b:hover { background: #f8fafc; }
 .btn { cursor: pointer; border-radius: 10px; padding: 9px 18px; font-size: 14px; font-weight: 600; transition: background .12s, border-color .12s, box-shadow .12s; }
 .btn-primary { border: 0; background: #0f766e; color: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.14); }
 .btn-primary:hover { background: #115e59; }
@@ -50,15 +155,40 @@ textarea { resize: none; }
 .rec-main { flex: 1; min-width: 0; }
 .rec-name { font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rec-sub { font-size: 12px; color: #64748b; margin-top: 1px; }
+.modal-note { padding: 6px 12px 8px; font-size: 12.5px; color: #475569; }
+.rec-back { font-weight: 600; }
+.rec-back.rb-ok { color: #0f766e; }
+.rec-back.rb-wait { color: #b45309; }
+.rec-back.rb-old { color: #94a3b8; }
 .modal-empty { text-align: center; color: #94a3b8; padding: 24px; font-size: 14px; }
 @media print { .modal-overlay { display: none !important; } }
 .btn:disabled { opacity: .6; cursor: default; }
+
+/* ── กล่องถามก่อนบันทึกทับ (js/consult-ask.js) ── */
+/* ปุ่มทับเป็นสีแดง: ปุ่มที่ลบงานคนอื่นต้องไม่หน้าตาเหมือนปุ่มบันทึกปกติ */
+.btn-danger { border: 0; background: #b91c1c; color: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.14); }
+.btn-danger:hover { background: #991b1b; }
+.ask-card { width: 480px; }
+.ask-body { padding: 16px 18px 4px; font-size: 14.5px; color: #0f172a; line-height: 1.65; }
+.ask-fields { margin-top: 8px; padding: 8px 10px; background: #f0fdfa; border: 1px solid #99f6e4;
+  border-radius: 8px; color: #0f766e; }
+.ask-warn { margin-top: 10px; padding: 8px 10px; background: #fef2f2; border: 1px solid #fecaca;
+  border-radius: 8px; color: #991b1b; }
+.ask-hint { margin-top: 8px; color: #64748b; font-size: 13px; }
+.ask-type { display: flex; flex-direction: column; gap: 5px; padding: 10px 18px 0; }
+.ask-type[hidden] { display: none !important; }
+.ask-type label { font-size: 13.5px; color: #475569; }
+.ask-type input { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 9px;
+  border: 1px solid #cbd5e1; background: #fff; color: #0f172a; }
+.ask-type input:focus { outline: none; border-color: #b91c1c; box-shadow: 0 0 0 3px rgba(185, 28, 28, .14); }
+.ask-btns { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px 16px; }
+@media print { .ask-card { display: none !important; } }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); background: #0f766e; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 600; box-shadow: 0 8px 24px rgba(15,23,42,.25); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 200; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media print { .toast { display: none !important; } }
 @media print { .no-print { display: none !important; } }
 /* แถบ Template (เหนือช่องรายละเอียด) — ไม่แสดงตอนพิมพ์ */
-.tpl-bar { display: flex; align-items: center; gap: 8px; margin: 3px 0 5px; flex-wrap: wrap; }
+.tpl-bar { font-family: var(--ui-font); display: flex; align-items: center; gap: 8px; margin: 3px 0 5px; flex-wrap: wrap; }
 .tpl-select { flex: 1 1 220px; min-width: 170px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 14px; background: #fff; color: #334155; outline: none; }
 .tpl-select:focus { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
 .tpl-btn { cursor: pointer; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; font-weight: 600; font-size: 13px; padding: 5px 12px; border-radius: 7px; }
@@ -71,7 +201,8 @@ textarea { resize: none; }
 .date-pick { width: 20px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; align-self: center; flex: 0 0 auto; }
 .date-pick::-webkit-datetime-edit, .date-pick::-webkit-inner-spin-button, .date-pick::-webkit-clear-button { display: none; -webkit-appearance: none; }
 .date-pick::-webkit-calendar-picker-indicator { opacity: .8; cursor: pointer; padding: 0; margin: 0; }
-@media (max-width: 520px) { .app-actions { width: 100%; } .btn { flex: 1; text-align: center; } }
+@media (max-width: 520px) { .app-actions { width: 100%; } .btn { flex: 1; text-align: center; }
+  .bar-find { flex: 1 1 100%; } }
 @media print {
   @page { size: A4 portrait; margin: 0; }
   html, body {
@@ -86,13 +217,13 @@ textarea { resize: none; }
     padding: 0 !important;
     transform: none !important;
   }
-  .app-header { display: none !important; }
+  .top-bar, .top-tabs, .form-bar, .set-page { display: none !important; }
   .sheet {
     width: 794px !important;
     min-height: 0 !important;
     height: auto !important;
     margin: 0 !important;
-    padding: 24px 46px 12px !important;
+    padding: 20px 46px 10px !important;
     box-shadow: none !important;
     transform: none !important;
     page-break-inside: avoid;
@@ -101,3 +232,7 @@ textarea { resize: none; }
     print-color-adjust: exact;
   }
 }
+
+/* QR เลขใบบนหัวใบ — ห้องยายิงรับใบคืนจากหอผู้ป่วย
+   svg ต้องเป็น block ไม่งั้นมันนั่งบนเส้นฐานตัวอักษร เหลือช่องว่างใต้กล่องอีก 4px */
+.form-qr svg { display:block; }

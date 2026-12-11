@@ -51,7 +51,7 @@
     });
   }
 
-  // จำกัดกล่องข้อความไม่ให้พิมพ์เกินความสูงที่เห็น (เช่น รายละเอียด = 7 บรรทัด)
+  // จำกัดกล่องข้อความไม่ให้พิมพ์เกินความสูงที่เห็น (เช่น รายละเอียด = 9 บรรทัด)
   // พอเกินจะเกิด scroll แล้วเนื้อหาที่ล้นหายตอนพิมพ์ → ปฏิเสธการพิมพ์ที่ทำให้ล้น
   function capToHeight(sel) {
     var el = document.querySelector(sel);
@@ -87,6 +87,30 @@
     });
   }
 
+  // ── ดับเบิลคลิกบนจุดไข่ปลาของ Template (เช่น "ยา ............") ให้คลุมทั้งแถบจุด ──
+  // ผู้ใช้กำหนด 8 พ.ย. 2569: คลุมแล้วพิมพ์ทับ/กดชื่อยาจากแผงทับได้ทันที
+  // เบราว์เซอร์เลือกให้เป็น "คำ" ซึ่งกับจุดติด ๆ กันมันคลุมไม่ครบแถบ จึงขยายช่วงเอง
+  var DOT = /[.\u2026_]/;
+
+  function selectDotRun(el) {
+    if (!el || typeof el.selectionStart !== 'number') return;
+    var v = el.value || '', a = el.selectionStart, b = el.selectionEnd;
+    if (!DOT.test(v.charAt(a)) && !DOT.test(v.charAt(a - 1))) return;   // ไม่ได้คลิกบนจุด = ปล่อยตามเดิม
+    while (a > 0 && DOT.test(v.charAt(a - 1))) a--;
+    while (b < v.length && DOT.test(v.charAt(b))) b++;
+    if (b > a) el.setSelectionRange(a, b);
+  }
+
+  function initDotSelect() {
+    var sheet = document.querySelector('.sheet');
+    if (!sheet) return;
+    sheet.addEventListener('dblclick', function (e) {
+      var t = e.target;
+      if (!t || !t.tagName) return;
+      if (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text')) selectDotRun(t);
+    });
+  }
+
   function init() {
     var nm = document.querySelector('[data-name-field]');
     if (nm) nm.addEventListener('input', function (e) { growName(e.target); });
@@ -97,6 +121,7 @@
     initDatePicker();
     unitField('[data-f="age"]', 'ปี');
     unitField('[data-f="weight"]', 'kg');
+    initDotSelect();
     capToHeight('[data-f="detail"]');
     capToHeight('[data-f="otherDetail"]');
     setDefaults();

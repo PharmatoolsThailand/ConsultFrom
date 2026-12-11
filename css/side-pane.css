@@ -1,0 +1,504 @@
+/* แผงข้อมูลผู้ป่วยฝั่งซ้าย (เฉพาะตอนเปิดจาก PharmOne — body.has-side)
+   เปิดเว็บเดี่ยว ๆ ไม่มีคลาสนี้ ใบจึงอยู่กลางหน้าเหมือนเดิมทุกอย่าง
+   ตอนพิมพ์ต้องกลับเป็นหน้าเดียวล้วน (A4) — กฎ print อยู่ท้ายไฟล์ */
+:root { --side-w: 420px; --rail-w: 96px; }
+
+/* แถบชื่อเรื่อง/แถบสลับหน้าอยู่บนสุดเต็มความกว้าง — แผงซ้ายกับกระดาษอยู่ในแถวเดียวกันใต้แถบ */
+body.has-side { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+body.has-side .app-main { flex: 1 1 auto; min-height: 0; display: flex; }
+.app-main[hidden] { display: none !important; }   /* สลับไปหน้าตั้งค่า — display:flex ชนะ [hidden] ถ้าไม่สั่ง */
+/* min-height:100vh ของกระดาษ (styles.css) ต้องปลดในโหมด 2 ฝั่ง — ไม่งั้นเนื้อหาสูงเกินกรอบ
+   แล้วทั้งหน้าเลื่อนลงไปซ่อนแถบชื่อเรื่อง/แถบสลับหน้า (เจอจาก harness: scrollY 99) */
+body.has-side .page-wrap { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
+body.side-off .side { display: none; }
+body.has-side:not(.side-off) .side-show { display: none; }
+
+/* ความกว้างตายตัว ห้ามให้เนื้อในเป็นตัวกำหนด: ตารางผลแลปเป็น table-layout:fixed ที่ตั้งคอลัมน์เป็น %
+   พอแผงถูกวัดแบบ max-content เบราว์เซอร์คิดความกว้างตารางจาก % จนบานเป็นหลักแสน px
+   แล้วกระดาษถูกดันออกนอกจอ (เจอตอนกดหมวดผลแลป 10 ธ.ค. 2569) */
+.side {
+  flex: 0 0 auto; width: calc(var(--rail-w) + var(--side-w)); display: flex; flex-direction: row;
+  background: #fff; border-right: 1px solid #e2e8f0; box-shadow: 1px 0 6px rgba(15,23,42,.06);
+  font-size: 14px; line-height: 1.5; color: #0f172a;
+}
+/* แผงของหมวดที่กางอยู่ — ปิดทุกหมวด (body.side-shut) = เหลือแถบกล่องไอคอน กระดาษได้ที่คืนทั้งหมด */
+.side-panel {
+  flex: 0 0 var(--side-w); position: relative; min-width: 0;
+  display: flex; flex-direction: column; border-left: 1px solid #e2e8f0;
+}
+body.side-shut .side-panel { display: none; }
+body.side-shut .side { width: var(--rail-w); }
+
+/* ── แถบกล่องไอคอนของหมวดข้อมูลผู้ป่วย (ผู้ใช้สั่ง 10 ธ.ค. 2569) ──
+   ไอคอน + ชื่อหมวด 2 บรรทัด: กว้าง 86px พอให้ "ผลทางห้องปฏิบัติการ" อ่านออกโดยไม่กินที่กระดาษ */
+.side-rail {
+  flex: 0 0 var(--rail-w); display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 6px; background: #f8fafc; overflow: auto;
+}
+.rl {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 8px 4px 7px; font: inherit; font-size: 11.5px; line-height: 1.25; text-align: center;
+  cursor: pointer; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; color: #475569;
+}
+.rl:hover { background: #f0fdfa; border-color: #99f6e4; color: #0f766e; }
+.rl.on { background: #f0fdfa; border-color: #2dd4bf; color: #0f766e; font-weight: 700;
+  box-shadow: inset 0 0 0 1px #2dd4bf; }
+.rl-i { width: 22px; height: 22px; flex: 0 0 auto; }
+.rl-t { display: block; }
+/* ป้ายจำนวนบนกล่อง — ต้องเห็นว่า "มีของอยู่กี่รายการ" แม้ปิดแผงทุกหมวด */
+.rl-n {
+  position: absolute; top: -5px; right: -4px; min-width: 18px; padding: 0 4px;
+  border-radius: 999px; background: #e2e8f0; color: #334155;
+  font-size: 11px; font-weight: 700; line-height: 17px;
+}
+.rl-n-alert { background: #dc2626; color: #fff; }   /* แพ้ยาเป็นเรื่องความปลอดภัย ต้องสะดุดตา */
+.rl-n-none { background: transparent; color: #cbd5e1; }
+
+
+/* ── ประวัติแพ้ยา: 1 รายการ 1 การ์ด กดแล้วลงใบ ──
+   5 ช่องตามที่ผู้ใช้สั่ง (10 ธ.ค. 2569): ชื่อยา · อาการ · ระดับความสัมพันธ์ · หมายเหตุ · วันที่รายงาน
+   ป้ายกำกับเป็นคอลัมน์ตายตัว = อ่านไล่ลงมาได้ แม้ค่าในแต่ละการ์ดยาวไม่เท่ากัน */
+.alg-list { display: flex; flex-direction: column; gap: 6px; }
+.alg-r {
+  /* stretch เอง: เบราว์เซอร์ตั้ง align-items:flex-start ให้ <button> มาแต่เดิม
+     แถวในการ์ดจะหดตามเนื้อจนคำแตกทีละตัวอักษร */
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; text-align: left;
+  cursor: pointer; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2;
+  font: inherit; font-size: 13.5px; color: #7f1d1d; padding: 7px 10px 8px;
+}
+.alg-r:hover { background: #fee2e2; }
+.alg-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 1px; }
+.alg-a { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+/* ป้ายระดับความสัมพันธ์ (allergy_relation ของ HosXP) — สีไล่ตามน้ำหนักความมั่นใจ ไม่ใช่ความรุนแรง */
+.alg-rel {
+  flex: 0 0 auto; padding: 0 8px; border: 1px solid; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; line-height: 17px; white-space: nowrap;
+}
+.alg-rel-c { border-color: #fca5a5; background: #fee2e2; color: #b91c1c; }
+.alg-rel-p { border-color: #fdba74; background: #ffedd5; color: #c2410c; }
+.alg-rel-m { border-color: #fcd34d; background: #fef3c7; color: #a16207; }
+.alg-rel-u { border-color: #cbd5e1; background: #f1f5f9; color: #475569; }
+.alg-rel-x { border-color: #e2e8f0; background: #f8fafc; color: #64748b; }
+.alg-rel-no { border-color: #e2e8f0; background: #fff; color: #94a3b8; font-weight: 400; }
+.alg-f { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; line-height: 1.45; }
+.alg-k { flex: 0 0 62px; color: #c2697c; }
+.alg-v { flex: 1 1 auto; min-width: 0; color: #9f1239; overflow-wrap: anywhere; }
+.alg-vno { color: #cbd5e1; }
+.sp-crcl-row { display: flex; align-items: baseline; gap: 8px; margin-top: 7px; flex-wrap: wrap; }
+.sp-crcl-w { font-size: 12.5px; color: #64748b; }
+.side-top {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 12px; border-bottom: 1px solid #e2e8f0; background: #f0fdfa;
+}
+/* คำแนะนำอยู่แถวเดียวกับปุ่ม (ที่เดิมของตัวนับบรรทัด) — ยาวก็ตัดบรรทัดเอง ปุ่มไม่ขยับ */
+.side-hint { flex: 0 1 auto; min-width: 0; font-weight: 400; font-size: 12px; color: #64748b;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-tools { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.side-title { flex: 0 0 auto; font-weight: 700; font-size: 14.5px; color: #0f766e; }
+.side-tools .side-icon:first-of-type { margin-left: auto; }   /* ปุ่มชิดขวาเสมอ คำแนะนำหดให้ */
+.side-icon {
+  cursor: pointer; border: 1px solid #99f6e4; background: #fff; color: #0f766e;
+  border-radius: 7px; width: 24px; height: 24px; font-size: 13px; line-height: 1; padding: 0;
+}
+.side-icon:hover { background: #ccfbf1; }
+/* overflow-x:hidden = ของยาว ๆ ในแผงตัด/ขึ้นบรรทัดใหม่เสมอ ไม่ดันแผงจนล้น
+   scrollbar-gutter:stable = เนื้อในไม่ขยับตอนแถบเลื่อนโผล่/หาย */
+.side-body { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
+  padding: 10px 12px 28px; }
+.side-body, .side-body * { min-width: 0; overflow-wrap: break-word; }
+
+.side-grip { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 5; }
+.side-grip:hover { background: rgba(20,184,166,.25); }
+body.side-drag { cursor: col-resize; user-select: none; }
+.side-show {
+  position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 90;
+  cursor: pointer; border: 1px solid #99f6e4; border-left: 0; background: #f0fdfa; color: #0f766e;
+  border-radius: 0 9px 9px 0; padding: 14px 5px; font-size: 13px;
+}
+.side-show:hover { background: #ccfbf1; }
+
+/* กล่องเงาสำหรับวัดจำนวนบรรทัดของช่องรายละเอียด — ต้องไม่เห็นและไม่กินพื้นที่ */
+.side-mirror {
+  position: absolute; left: -9999px; top: 0; visibility: hidden;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; padding: 0; border: 0;
+}
+
+/* ── หัวผู้ป่วยติดบนตลอด (ผู้ใช้สั่ง 2 ธ.ค. 2569) ──
+   เปิดหลายหน้าต่างพร้อมกันแล้วต้องรู้ตลอดว่ากำลังเขียนใบของใคร — ของเดิมเลื่อนหายไปกับทุกอย่าง
+   แพ้ยากับ CrCl อยู่บนนี้เพราะเป็นสิ่งที่ต้องเห็นตลอดเวลาที่เขียนใบ ไม่ใช่ของที่ค่อยไปหา */
+.sp-head { margin-bottom: 4px; }
+.sp-id { border-radius: 9px; padding: 2px 4px; margin: -2px -4px; cursor: pointer; }
+.sp-id:hover { background: #f0fdfa; }
+.sp-name {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-weight: 700; font-size: 16px; line-height: 1.3;
+}
+.sp-age { flex: 0 0 auto; font-weight: 500; font-size: 13px; color: #475569; }
+.sp-sub { color: #334155; font-size: 13px; line-height: 1.5; }
+.sp-crcl { border-bottom: 1px dotted #cbd5e1; }
+.sp-crcl-no { color: #94a3b8; }
+.sp-hint { color: #94a3b8; font-size: 12px; margin: -2px 0 10px; }
+
+.sc-t { flex: 1 1 auto; min-width: 0; }
+.sc-b { display: block; }
+/* ที่มาของรายการยา (ผู้ป่วยใน / ผู้ป่วยนอก กี่วัน) — เป็นบริบท ไม่ใช่หัวข้อ จึงอยู่ในเนื้อไม่ใช่บนหัว */
+.md-head { color: #64748b; font-size: 12.5px; margin-bottom: 5px; }
+.sc-tip { color: #94a3b8; font-size: 12px; margin: -1px 0 3px; }
+.sc-note { color: #64748b; font-size: 13px; padding: 2px 0 4px; }
+.sc-warn {
+  background: #fef3c7; border: 1px solid #f59e0b; color: #78350f;
+  border-radius: 8px; padding: 7px 10px; font-size: 13px; line-height: 1.45; margin-bottom: 12px;
+}
+
+.md { list-style: none; margin: 0; padding: 0; }
+/* ชื่อยา | ปุ่ม Consult เป็น 2 คอลัมน์จริง ๆ มีเส้นคั่นเต็มความสูง (ผู้ใช้กำหนด 3 พ.ย. 2569)
+   สลับสีแถวนิดหน่อยให้กวาดสายตาแยกรายการได้ง่าย */
+.md-i { position: relative; display: flex; align-items: stretch; overflow: hidden;
+  border-radius: 8px; border: 1px solid transparent; }
+.md-i + .md-i { margin-top: 2px; }
+.md-i:nth-child(odd) { background: #f8fafc; }
+.md-i:has(.md-row [data-ins]:hover) { background: #f0fdfa; border-color: #99f6e4; }
+.md-row { position: relative; flex: 1 1 auto; min-width: 0; padding: 6px 9px; }
+/* 2 จุดกดในแถวเดียว — ไฮไลต์เฉพาะบรรทัดที่เมาส์อยู่ ให้รู้ว่ากดแล้วได้ข้อความแบบไหน
+   position: ยึด ✓ ไว้ในคอลัมน์ชื่อยา ไม่ใช่ขอบขวาของทั้งแถว (ไม่งั้นไปทับปุ่ม Consult) */
+.md-n, .md-s { position: relative; padding-right: 18px; border-radius: 6px; }
+.md-n { font-weight: 600; font-size: 14px; line-height: 1.4; }
+.md-s { color: #334155; font-size: 13px; line-height: 1.45; }
+.md-n[data-ins], .md-s[data-ins] { cursor: pointer; }
+.md-n[data-ins]:hover, .md-s[data-ins]:hover { background: #ccfbf1; }
+
+/* คอลัมน์ปุ่ม Consult ของแถวยา — ปรับตามไต (บน) · ยาซ้ำซ้อน (ล่าง) ขึ้นตามของที่มีในค่าตั้ง ATB */
+.md-act {
+  flex: 0 0 112px; display: flex; flex-direction: column; align-self: stretch;
+  border-left: 1px solid #99f6e4;
+}
+.md-rn, .md-dup {
+  flex: 1 1 auto; cursor: pointer; border: 0; border-radius: 0;
+  background: #f0fdfa; color: #0f766e; text-align: center;
+  padding: 4px 8px; font-size: 12.5px; font-weight: 700; line-height: 1.3; font-family: inherit;
+}
+.md-dup { border-top: 1px solid #99f6e4; background: #fff7ed; color: #b45309; }
+.md-rn:hover { background: #ccfbf1; }
+.md-dup:hover { background: #ffedd5; }
+
+/* ปีกกาเหลี่ยมจับคู่ยาซ้ำซ้อน — เส้นเดียวต่อกลุ่ม โยงออกขวาจากปุ่ม "Consult ยาซ้ำซ้อน" (ผู้ใช้กำหนด 3 พ.ย. 2569)
+   ตำแหน่ง/ความสูงคำนวณจากพิกัดจริงของปุ่ม (js/side-render.js: dupBrackets) ที่นี่คุมแต่หน้าตาเส้น */
+.md-wrap { position: relative; }
+.md-brk { position: absolute; top: 0; right: 0; bottom: 0; }
+.md-bk, .md-bt { position: absolute; display: block; background: #f59e0b; border-radius: 1px; }
+.md-bk { width: 2px; }
+.md-bt { left: 0; height: 2px; }
+
+/* ── popup ขนาดยาตามการทำงานของไต (กดปุ่ม "ไต" ท้ายชื่อยา) ──
+   กว้างกว่า popup ปกติเพราะมีตารางหลายคอลัมน์ · ปิดด้วยปุ่มเท่านั้น (คลิกพื้นหลังไม่ปิด) */
+/* ตัวหนังสือในกล่องนี้ใหญ่กว่าในแผง: อ่านตารางขนาดยาแล้วตัดสินใจทันที ไม่ใช่กวาดสายตาหา
+   (ผู้ใช้แจ้ง 3 พ.ย. 2569 ว่าเล็กไป) — ขยายแล้วตารางกว้างขึ้นด้วย
+   รอบถัดมาผู้ใช้แจ้งว่าใหญ่ไปนิด จึงลดลงทั้งกล่อง ~1-1.5px (ยังใหญ่กว่าแผงซ้ายอยู่) */
+.rnm-card { width: 960px; }
+.rnm-card .modal-head { font-size: 17.5px; }
+.rnm-card .modal-list { padding: 4px 18px 16px; }
+.rnm-top { padding: 13px 18px 10px; border-bottom: 1px solid #e2e8f0; }
+.rnm-drug { font-size: 20px; font-weight: 700; color: #0f172a; }
+.rnm-sig { font-size: 15.5px; color: #334155; margin-top: 4px; }
+.rnm-cr { font-size: 16.5px; font-weight: 700; color: #0f766e; margin-top: 6px; }
+.rnm-warn { margin: 10px 18px 0; padding: 8px 12px; border-radius: 7px;
+  background: #fffbeb; border: 1px solid #fcd34d; color: #b45309; font-size: 15px; }
+/* fixed + คอลัมน์ขนาดยาแบ่งที่เท่ากันทุกชุด (ผู้ใช้กำหนด: ให้ตารางสมมาตร)
+   ข้อความยาว ๆ (CRRT ของบางตัว) ตัดบรรทัดในช่องตัวเอง ไม่ดันคอลัมน์ให้เบี้ยว */
+.rnm { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15.5px; margin: 10px 0 4px; }
+.rnm th, .rnm td { border: 1px solid #e2e8f0; padding: 7px 10px; text-align: left;
+  vertical-align: top; overflow-wrap: anywhere; }
+.rnm thead th { background: #f1f5f9; color: #0f172a; font-size: 15px; }
+.rnm-cl { font-weight: 700; }
+.rnm-cw { font-weight: 400; color: #475569; font-size: 13.5px; }
+.rnm-cm { font-weight: 400; color: #0d9488; font-size: 13px; }
+.rnm-b { width: 205px; }
+/* ป้าย "ขนาดยาที่แนะนำ" ตกไปบรรทัดใหม่ทั้งก้อน ไม่ไปหักตัวเลขช่วงให้อ่านยาก */
+.rnm-b label { display: flex; align-items: center; gap: 9px; cursor: pointer; flex-wrap: wrap; }
+.rnm-b input { width: 17px; height: 17px; flex: 0 0 auto; accent-color: #0d9488; }
+.rnm-bt { white-space: nowrap; }
+.rnm-nw { white-space: nowrap; }
+.rnm-r.is-now { background: #f0fdfa; }
+.rnm-r.is-now .rnm-b { font-weight: 700; color: #0f766e; }
+.rnm-nw { font-style: normal; font-size: 13px; color: #0d9488; font-weight: 700; }
+.rnm-r.is-off { color: #94a3b8; }
+.rnm-r.is-off label { cursor: not-allowed; }
+/* แถวบำบัดทดแทนไต (HD/CAPD/CRRT) คนละชนิดกับช่วง CrCl — คั่นให้เห็น */
+.rnm-r.is-rrt th, .rnm-r.is-rrt td { border-top: 2px solid #cbd5e1; }
+/* ตารางคู่ยาซ้ำซ้อน: ช่องซ้ายเป็นชื่อคู่ + วิธีใช้ของทั้งสองตัว */
+.rnm-dup .rnm-b { width: 110px; }
+.rnm-pair { font-weight: 700; }
+.rnm-ps { color: #334155; font-size: 14px; margin: 1px 0 4px; }
+.rnm-pw { color: #b45309; font-weight: 700; margin-bottom: 2px; }
+.rnm-n { font-size: 14.5px; color: #334155; margin-top: 8px; white-space: pre-line; }
+.rnm-ref { font-size: 13px; color: #64748b; margin-top: 4px; white-space: pre-line; }
+.rnm-pv-h { font-size: 14.5px; font-weight: 700; color: #475569; margin: 12px 0 4px; }
+.rnm-pv { margin: 0; padding: 10px 12px; border: 1px dashed #cbd5e1; border-radius: 8px;
+  background: #f8fafc; font-family: inherit; font-size: 15.5px; color: #0f172a;
+  white-space: pre-wrap; line-height: 1.55; }
+/* กล่องแก้ "ข้อความในใบ" (Template) — เปิดจากปุ่ม ⚙ ในแถบล่างของป๊อปอัป */
+.rnm-edwrap { border-top: 1px solid #e2e8f0; padding: 12px 18px; background: #f8fafc;
+  max-height: 62vh; overflow: auto; }
+.rnm-card.is-editing .modal-list { max-height: 24vh; }
+.rnm-ed-h { font-size: 13px; color: #475569; line-height: 1.5; }
+.rnm-toks { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+.rnm-tok { cursor: pointer; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e;
+  border-radius: 999px; padding: 3px 11px; font-family: inherit; font-size: 13.5px; }
+.rnm-tok:hover { background: #ccfbf1; }
+.rnm-ta { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1;
+  border-radius: 8px; font-family: inherit; font-size: 15px; line-height: 1.55; color: #0f172a;
+  outline: none; resize: vertical; }
+.rnm-ta:focus { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+.rnm-tplbtn.is-on { background: #0f766e; border-color: #0f766e; color: #fff; }
+.rnm-gap { flex: 1 1 auto; }
+.rnm-foot { display: flex; align-items: center; gap: 10px; padding: 12px 18px;
+  border-top: 1px solid #e2e8f0; }
+.rnm-btn { padding: 9px 18px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff;
+  font-family: inherit; font-size: 15.5px; color: #334155; cursor: pointer; }
+.rnm-btn:hover { background: #f1f5f9; }
+.rnm-btn.is-go { background: #0d9488; border-color: #0d9488; color: #fff; font-weight: 700; }
+.rnm-btn.is-go:hover { background: #0f766e; }
+.rnm-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.lab-q {
+  width: 100%; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 7px;
+  font-family: inherit; font-size: 13.5px; color: #0f172a; outline: none; margin: 2px 0 8px;
+}
+.lab-q::placeholder { color: #64748b; }
+.lab-q:focus { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+/* ตารางผลแลป: 1 แถว = 1 รายการ · คอลัมน์ = วันตรวจ (ใหม่อยู่ซ้าย)
+   ค่าเรียงตรงกันในแนวตั้ง อ่านแนวโน้มได้ · หัวตารางลอยค้างไว้ตอนเลื่อนดูรายการยาว ๆ */
+.lt { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.lt th, .lt td { padding: 3px 5px; text-align: right; }
+.lt thead th { position: sticky; top: -1px; z-index: 2; background: #fff; }
+/* ชื่อรายการกินที่มากกว่าตัวเลข — คอลัมน์ค่าแค่พอใส่เลข 6-7 หลัก (98,000 / 13,200) */
+.lt-d {
+  font-size: 12.5px; font-weight: 700; color: #334155; white-space: nowrap;
+  border-bottom: 1px solid #cbd5e1; width: 21%;
+}
+/* ต้องเจาะจงกว่า `.lt th` ที่ชิดขวา ไม่งั้นชื่อรายการไปกองอยู่ขวาคอลัมน์ กวาดสายตาหายาก */
+.lt th.lt-n { text-align: left; font-weight: 500; color: #0f172a; width: 37%; overflow: hidden; }
+.lt thead .lt-n { border-bottom: 1px solid #cbd5e1; }
+/* ตัวตัดชื่อยาวจริง ๆ อยู่ที่กล่องข้างใน — overflow ของ th ในตาราง fixed ไม่คลิปให้ */
+.lt-nw { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.lt-nw > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-u { flex: 0 1 auto; font-style: normal; font-size: 11.5px; color: #64748b; max-width: 45%; overflow: hidden; white-space: nowrap; }
+.lt tbody tr:nth-child(even) { background: #f8fafc; }
+.lt tbody tr:hover { background: #f0fdfa; }
+/* แถวที่ปักหมุดไว้ (ถูกเรียงขึ้นบนสุด) — ชื่อหนาขึ้น + ขีดสีที่ขอบซ้าย บอกว่าทำไมอยู่ตรงนี้ */
+.lt-pin th.lt-n { font-weight: 700; box-shadow: inset 2px 0 0 #0d9488; }
+.lt tbody tr.lt-pin:last-of-type th, .lt tbody tr.lt-pin:last-of-type td { border-bottom: 1px solid #e2e8f0; }
+/* ผลที่เป็นข้อความ ("No growth after 2 days") ตัดบรรทัดในช่องตัวเอง แล้วจำกัดไว้ 2 บรรทัด
+   คลิปที่ span ข้างใน — ใส่ display อื่นให้ td ตรง ๆ จะทำให้มันหลุดจากโครงตาราง */
+.lt-v { cursor: pointer; font-variant-numeric: tabular-nums; border-radius: 5px; border: 1px solid transparent; }
+.lt-v > span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.lt-v:hover { border-color: #99f6e4; background: #ccfbf1; }
+.lt-0 { cursor: default; }
+.lt-0:hover { border-color: transparent; background: transparent; }
+
+/* หลุดช่วงค่าปกติ: แดง = สูง · น้ำเงิน = ต่ำ (ชุดเดียวกับตารางผลแล็บใน PharmOne)
+   อ่านช่วงไม่ออก/ผลเป็นข้อความ = ไม่ติดสี — "ไม่มีสี" ไม่ได้แปลว่าปกติ */
+.is-hi { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.is-lo { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+/* ในตารางใช้แค่สีตัวอักษร ไม่ถมพื้น — ถมทุกช่องที่หลุดช่วงแล้วตารางกลับมาลายตาอีก */
+.lt-v.is-hi, .lt-v.is-lo { background: transparent; border-color: transparent; font-weight: 700; }
+.lt-v.is-hi:hover, .lt-v.is-lo:hover { border-color: #99f6e4; background: #ccfbf1; }
+
+/* อยู่ในใบแล้ว (ข้อความตรงกับที่อยู่ในช่องรายละเอียด) */
+.is-in { box-shadow: inset 0 0 0 1px #0d9488; }
+.md-n.is-in::after, .md-s.is-in::after, .sp-id.is-in::after {
+  content: '✓'; position: absolute; right: 3px; top: 0; color: #0d9488; font-weight: 700;
+}
+.sp-id.is-in { position: relative; }
+.sp-id.is-in::after { right: 6px; top: 3px; }
+.alg-r.is-in .alg-a::after { content: ' ✓'; color: #0d9488; font-weight: 700; }
+/* ช่องในตารางไม่ใส่ ✓ — ตัวเลขถูกตัดเหลือ 2 บรรทัดอยู่แล้ว เครื่องหมายจะไปขึ้นบรรทัดใหม่ทำแถวสูงขึ้น
+   ใช้กรอบ+พื้นเขียวบอกว่าใส่ลงใบแล้วแทน */
+.lt-v.is-in { box-shadow: none; border-color: #5eead4; background: #f0fdfa; font-weight: 700; }
+
+/* ── หน้าตั้งค่าของใบ (แท็บที่สอง) ──
+   ตารางปรับตามไตของยาที่ไม่ใช่ ATB + ข้อความที่จะพิมพ์ลงใบ · แก้แล้วบันทึกทันทีลงค่าตั้งกลาง */
+.set-page {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 9px;
+  padding: 12px 18px 18px; background: #fff; color: #0f172a; font-size: 14px; line-height: 1.5;
+}
+.set-page[hidden] { display: none; }
+.set-sub { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+.set-subtab { padding: 4px 15px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #64748b; }
+.set-subtab:hover { background: #f0fdfa; color: #0f766e; }
+.set-subtab.on { background: #f0fdfa; border-color: #99f6e4; color: #0f766e; }
+.set-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.set-pane[hidden] { display: none; }
+.set-in { flex: 0 0 auto; padding: 7px 11px; font: inherit; font-size: 14px; color: #0f172a;
+  border: 1px solid #cbd5e1; border-radius: 8px; outline: none; }
+.set-in:focus { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+.set-body { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.set-body > * { flex: 0 0 auto; }
+.set-note { color: #64748b; font-size: 13px; }
+
+/* รายการยา — 1 แถว = 1 ยา กดแล้วเปิดป๊อปอัปแก้ (ผู้ใช้กำหนด 4 พ.ย. 2569) */
+.sr-h { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 11px;
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: #0f172a;
+  border: 1px solid #99f6e4; border-radius: 9px; background: #fff; }
+.sr-h:hover { background: #f0fdfa; }
+.sr-h b { color: #0f766e; }
+.sr-go { flex: 0 0 auto; padding: 1px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e; }
+.sr-none { padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #dbeafe; color: #1e40af; }
+/* ป้ายบอกว่ายาตัวนี้เป็นของรายการ ATB ด้วย — แก้ตารางที่นี่ได้ แต่ให้รู้ว่าหน้า ATB เห็นตัวเดียวกัน */
+.sr-grp { padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #ccfbf1; color: #0f766e; }
+.sr-by { margin-left: auto; color: #94a3b8; font-size: 12px; }
+.sr-tb { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.sr-tb th, .sr-tb td { border: 1px solid #e2e8f0; padding: 4px 6px; vertical-align: top; text-align: left; }
+.sr-tb thead th { background: #f1f5f9; font-size: 13px; color: #0f172a; }
+/* ช่อง CrCl ต้องกว้างพอให้เห็นเลขที่พิมพ์ (ผู้ใช้แจ้ง 4 พ.ย. 2569) · ช่องหมายเหตุ/อ้างอิงเล็กลงแทน */
+.sr-band { width: 196px; white-space: nowrap; }
+.sr-fix { font-weight: 700; color: #0f766e; text-align: center; }
+.sr-in { width: 100%; min-width: 0; padding: 3px 7px; font: inherit; font-size: 13.5px;
+  border: 1px solid #cbd5e1; border-radius: 6px; outline: none; background: #fff; color: #0f172a; }
+.sr-in:focus { border-color: #14b8a6; box-shadow: 0 0 0 2px rgba(20,184,166,.15); }
+/* ช่องข้อความในตารางยืดลงบรรทัดที่ 2 เองเมื่อยาว (ตัวยืดใน consult-set-edit.js — ช่องที่เป็นค่าชนิดเดียวกันสูงเท่ากันทั้งแถว) */
+textarea.sr-in { display: block; resize: none; overflow: hidden; min-height: 25px; line-height: 1.35; }
+.sr-num { width: 70px; text-align: center; }
+.sr-coltop { display: flex; align-items: center; gap: 6px; }
+.sr-coltop .sr-in { flex: 1 1 auto; min-width: 0; }
+.sr-lbl { font-weight: 700; }
+.sr-ind { font-size: 12.5px; }
+.sr-dose { margin-top: 3px; }
+.sr-x { cursor: pointer; border: 0; background: none; color: #ef4444; font-size: 13px; padding: 0 3px; line-height: 1; }
+.sr-x:hover { color: #b91c1c; }
+.sr-tas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 10px; margin-top: 7px; }
+.sr-tal { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: #64748b; }
+/* ยืดตามข้อความเอง (ตัวยืดใน consult-set-edit.js) — ข้อความอ้างอิงยาว ๆ ต้องเห็นทั้งก้อน ไม่ใช่เลื่อนดู */
+.sr-ta { width: 100%; padding: 4px 8px; font: inherit; font-size: 12.5px; line-height: 1.4;
+  resize: none; overflow: hidden; min-height: 34px;
+  border: 1px solid #cbd5e1; border-radius: 7px; outline: none; color: #0f172a; }
+.sr-ta:focus { border-color: #14b8a6; box-shadow: 0 0 0 2px rgba(20,184,166,.15); }
+.sr-foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.sr-btn { cursor: pointer; padding: 3px 11px; font: inherit; font-size: 13px; font-weight: 600;
+  border: 1px solid #99f6e4; border-radius: 7px; background: #f0fdfa; color: #0f766e; }
+.sr-btn:hover { background: #ccfbf1; }
+.sr-btn.is-del { border-color: #fecaca; background: #fff; color: #ef4444; }
+.sr-btn.is-del:hover { background: #fef2f2; }
+.sr-btn:disabled { opacity: .5; cursor: default; }
+/* ยาที่ยังไม่ได้อยู่ในรายการ — ขึ้นเฉพาะตอนพิมพ์ค้น */
+.sr-addh { margin-top: 9px; padding-top: 7px; border-top: 1px solid #e2e8f0; font-weight: 700; color: #0f766e; }
+.sr-add { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border: 1px dashed #cbd5e1; border-radius: 8px; }
+.sr-add-n { flex: 0 0 auto; font-weight: 700; }
+.sr-add-s { flex: 1 1 auto; min-width: 0; color: #64748b; font-size: 12.5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── ป๊อปอัปแก้ตารางรายตัว — แก้ในร่างแล้วกดบันทึกทีเดียว (ผู้ใช้กำหนด 4 พ.ย. 2569) ── */
+.srm-card { width: min(1120px, 96vw); max-height: 90vh; }
+.srm-ttl { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.srm-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 18px 14px; }
+.srm-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 18px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.srm-gap { flex: 1 1 auto; }
+.srm-hint { color: #b45309; font-size: 12.5px; font-weight: 700; }
+.srm-btn { cursor: pointer; padding: 6px 17px; font: inherit; font-size: 13.5px; font-weight: 700;
+  border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; }
+.srm-btn:hover { background: #f1f5f9; }
+.srm-btn.is-save { border-color: #0f766e; background: #0f766e; color: #fff; }
+.srm-btn.is-save:hover { background: #115e59; }
+.srm-btn.is-save:disabled { opacity: .45; cursor: default; background: #0f766e; }
+.srm-btn.is-del { border-color: #fecaca; color: #ef4444; }
+.srm-btn.is-del:hover { background: #fef2f2; }
+
+/* ข้อความในใบ (Template) */
+.st-c { border: 1px solid #99f6e4; border-radius: 9px; background: #fff; padding: 9px 11px;
+  display: flex; flex-direction: column; gap: 7px; }
+.st-h { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+.st-h b { color: #0f766e; }
+.st-t { padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e2e8f0; color: #64748b; }
+.st-t.is-own { background: #dbeafe; color: #1e40af; }
+.st-gap { flex: 1 1 auto; }
+.st-toks { display: flex; flex-wrap: wrap; gap: 5px; }
+.st-tok { cursor: pointer; padding: 1px 10px; font: inherit; font-size: 12.5px;
+  border: 1px solid #99f6e4; border-radius: 999px; background: #f0fdfa; color: #0f766e; }
+.st-tok:hover { background: #ccfbf1; }
+.st-ta { width: 100%; padding: 7px 10px; font: inherit; font-size: 14px; line-height: 1.6; resize: vertical;
+  border: 1px solid #cbd5e1; border-radius: 8px; outline: none; color: #0f172a; }
+.st-ta:focus { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.15); }
+
+@media print {
+  body.has-side { display: block !important; height: auto !important; overflow: visible !important; }
+  body.has-side .page-wrap { overflow: visible !important; }
+  .side, .side-show, .side-mirror, #rnModal, .set-page { display: none !important; }
+}
+
+/* ── แท็บ "รายการ Consult ของผู้ป่วยทั้งหมด" ──
+   2 ตาราง: ยังไม่ได้รับคืนเลย (บน) · ลงสถานะแล้ว (ล่าง) — ผู้ใช้สั่ง 10 ธ.ค. 2569
+   ตัวตารางใช้ .cl-t/.cst-* ร่วมกับหน้ารายการของผู้ป่วย (css/consult-list.css) — ที่นี่เหลือแค่แถบวัน + สรุป
+   ทั้งหน้าเลื่อนเป็นก้อนเดียว ไม่ใช่กล่องเลื่อนซ้อนกัน 2 กล่อง (ตารางบนยาว ตารางล่างจะถูกบีบจนอ่านไม่ได้)
+   หัวตารางยังค้างอยู่บนสุดได้ เพราะ sticky ยึดกับตัวที่เลื่อนจริง = ตัวหน้า */
+.cr-page { gap: 10px; max-width: 1280px; width: 100%; margin: 0 auto; overflow: auto; }
+/* หัวหน้า (วัน + สรุป) ใช้การ์ดรูปเดียวกับหัวของหน้ารายการ Consult ของผู้ป่วย */
+.cr-head { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px;
+  background: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 10px; padding: 9px 14px; }
+.cr-load, .cr-none { color: #64748b; padding: 10px 2px; }
+.cr-clear { color: #15803d; }
+.cr-err-box { display: flex; align-items: center; gap: 10px; color: #b91c1c;
+  background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 9px 12px; }
+
+.cr-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.cr-nav { width: 26px; height: 26px; border: 1px solid #e2e8f0; border-radius: 7px; background: #fff;
+  color: #0f766e; font: inherit; font-size: 12px; cursor: pointer; }
+.cr-nav:hover:not(:disabled) { background: #f0fdfa; }
+.cr-nav:disabled { color: #cbd5e1; cursor: default; }
+.cr-day { font-weight: 700; font-size: 16px; min-width: 110px; text-align: center; }
+.cr-spacer { flex: 1 1 auto; }
+.cr-range { color: #94a3b8; font-size: 12.5px; }
+
+.cr-sum { flex: 0 0 auto; font-size: 14px; color: #475569; }
+.cr-nav { background: #fff; }
+.cr-sum b { font-size: 17px; color: #0f172a; }
+.cr-dot { padding: 0 8px; color: #cbd5e1; }
+.cr-ok { color: #15803d; }
+.cr-wait { color: #b45309; }
+.cr-cx { color: #9ca3af; }   /* ใบที่ยกเลิก — ไม่ใช่งานค้าง ไม่ต้องสะดุดตา */
+.cr-dc { color: #7c3aed; }   /* ผู้ป่วย D/C ไม่ได้รับคืน — สีเดียวกับช่องสถานะในตาราง */
+.cr-old { color: #94a3b8; }
+
+.cr-twrap { flex: 0 0 auto; }
+
+.cr-h2 { flex: 0 0 auto; font-weight: 700; color: #0f766e; font-size: 14.5px;
+  padding: 6px 0 2px; border-top: 1px solid #e2e8f0; margin-top: 4px; }
+.cr-note { font-weight: 400; color: #94a3b8; font-size: 12.5px; }
+/* 2 ตารางใช้คอลัมน์ชุดเดียวกับหน้ารายการของผู้ป่วย — กวาดตาหาใบได้เร็วกว่าแถวลอย ๆ */
+.cr-wait-list { flex: 0 0 auto; }
+
+/* ── ป๊อปอัปดูใบ Consult เก่า ──
+   ปิดด้วยปุ่ม/Esc เท่านั้น (คลิกพื้นที่ว่างไม่ปิด — กฎของโปรแกรม) */
+.cv-wrap {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  background: rgba(15, 23, 42, .42);
+}
+.cv-wrap[hidden] { display: none; }
+.cv-modal { width: min(640px, 92vw); max-height: 88vh; display: flex; flex-direction: column;
+  background: #fff; border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); overflow: hidden; }
+.cv-bar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px 9px 16px; background: #f0fdfa; border-bottom: 1px solid #ccfbf1;
+  font-weight: 700; color: #0f766e; font-size: 15px; }
+.cv-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 16px 16px;
+  color: #0f172a; font-size: 14px; line-height: 1.55; }
+.cv-load, .cv-err { color: #64748b; padding: 6px 0; }
+.cv-err { color: #b91c1c; }
+.cv-head { font-size: 13.5px; color: #475569; }
+.cv-who { font-size: 16px; font-weight: 700; margin: 1px 0 8px; }
+.cv-sep { border-top: 1px solid #e2e8f0; margin: 9px 0; }
+.cv-row { display: flex; gap: 10px; margin: 3px 0; }
+.cv-lbl { flex: 0 0 150px; color: #64748b; font-size: 13px; }
+.cv-val { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+.cv-long { flex-direction: column; gap: 1px; }
+.cv-long .cv-lbl { flex: 0 0 auto; }
+.cv-long .cv-val { white-space: pre-wrap; background: #f8fafc; border-radius: 7px; padding: 6px 9px; }
+.cv-back { font-size: 13.5px; }
+.cv-ok { color: #15803d; font-weight: 600; }
+.cv-wait { color: #b45309; font-weight: 700; }
+.cv-old { color: #94a3b8; }
+.cv-dc { color: #7c3aed; font-weight: 700; }

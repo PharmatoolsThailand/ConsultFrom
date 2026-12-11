@@ -1,0 +1,123 @@
+/* หน้าแรกของหน้าต่างใบ Consult — ตารางใบของผู้ป่วยรายนั้น (ผู้ใช้สั่ง 10 ธ.ค. 2569)
+   อยู่ใน #appMain แถวเดียวกับกระดาษ: โชว์หน้าแรก = ซ่อนกระดาษกับแผงข้าง (body.cl-list)
+   ตาราง .cl-t กับช่องสถานะ .cst-* ใช้ร่วมกับหน้า "รายการ Consult ของผู้ป่วยทั้งหมด" (js/consult-table.js) */
+
+body.cl-list .page-wrap,
+body.cl-list #sidePane,
+body.cl-list .side-show { display: none !important; }
+/* เปิดใบเปล่า (ไม่ได้ผูกผู้ป่วย) = ไม่มีแผงข้างให้โชว์เลย ทั้งแผงและปุ่มเรียกแผง */
+body.side-none #sidePane,
+body.side-none .side-show { display: none !important; }
+
+.cl-page { gap: 10px; max-width: 1280px; width: 100%; margin: 0 auto; }
+.cl-load, .cl-none { color: #64748b; padding: 12px 2px; }
+.cl-none-s { color: #94a3b8; font-size: 13px; }
+.cl-note { flex: 0 0 auto; color: #94a3b8; font-size: 12.5px; }
+.cl-err { display: flex; align-items: center; gap: 10px; color: #b91c1c;
+  background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 9px 12px; }
+
+/* ── หัว: ตัวตนผู้ป่วย + แพ้ยา + CrCl ──
+   อ่านอย่างเดียว (คลิกใส่ลงใบเป็นงานของแผงข้างตอนอยู่ในใบ) */
+.cl-head { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap; background: #f0fdfa; border: 1px solid #ccfbf1;
+  border-radius: 10px; padding: 9px 14px; }
+.cl-h-name { font-size: 18px; font-weight: 700; color: #0f172a; }
+.cl-h-who { font-size: 14px; font-weight: 500; color: #475569; margin-left: 10px; }
+.cl-h-sub { font-size: 13.5px; color: #475569; }
+.cl-h-risk { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
+.cl-alg { color: #b91c1c; font-weight: 600; }
+.cl-alg-no { color: #94a3b8; font-weight: 400; }
+.cl-crcl { font-weight: 700; color: #0f766e; background: #fff; border: 1px solid #99f6e4;
+  border-radius: 999px; padding: 1px 10px; }
+.cl-crcl-no { color: #94a3b8; border-color: #e2e8f0; font-weight: 500; }
+.cl-head-day .cl-h-sub { color: #64748b; }
+
+/* ── ปุ่มกรอง ── */
+.cl-filters { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cl-sp { flex: 1 1 auto; }
+.cl-fb { padding: 4px 13px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #64748b; }
+.cl-fb:hover { background: #f0fdfa; color: #0f766e; }
+.cl-fb.on { background: var(--teal-600, #0d9488); border-color: var(--teal-600, #0d9488); color: #fff; }
+.cl-fb-n { font-weight: 600; opacity: .7; margin-left: 6px; }
+
+/* ── ตาราง ── */
+.cl-twrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.cl-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; }
+.cl-t thead th { position: sticky; top: 0; z-index: 1; text-align: left; font-weight: 700;
+  color: #0f766e; background: #f0fdfa; border-bottom: 1px solid #ccfbf1; padding: 6px 8px; }
+.cl-t td { border-bottom: 1px solid #f1f5f9; padding: 6px 8px; vertical-align: top; }
+.cl-t tbody tr { cursor: pointer; }
+.cl-t tbody tr:hover td { background: #f8fafc; }
+.cl-t tbody tr:focus { outline: 2px solid #5eead4; outline-offset: -2px; }
+/* ใบของการนอนครั้งนี้ — ขีดซ้ายพอ ไม่ต้องย้อมทั้งแถว (ทั้งตารางจะกลายเป็นสีเดียว) */
+.cl-t tbody tr.cl-vs td:first-child { box-shadow: inset 3px 0 0 var(--teal-600, #0d9488); }
+.cl-t th:nth-child(1), .cl-t td:nth-child(1) { width: 96px; }
+.cl-t th:nth-child(2), .cl-t td:nth-child(2) { width: 11%; }
+.cl-t th:nth-child(3), .cl-t td:nth-child(3) { width: 88px; }
+.cl-t th:nth-child(4), .cl-t td:nth-child(4) { width: 13%; }
+.cl-t th:nth-child(5), .cl-t td:nth-child(5) { width: 11%; }
+.cl-t th:nth-child(6), .cl-t td:nth-child(6) { width: 104px; }
+.cl-t th:nth-child(8), .cl-t td:nth-child(8) { width: 10%; }
+.cl-t th:nth-child(9), .cl-t td:nth-child(9) { width: 232px; }
+.cl-no { font-weight: 700; color: #0f172a; white-space: nowrap; }
+.cl-d, .cl-p, .cl-k { color: #475569; }
+/* คลิปที่กล่องข้างใน — overflow บน td ไม่ทำงานกับ table-layout:fixed (ดู table-clip-inner-box)
+   2 บรรทัดต่อช่อง (ผู้ใช้สั่ง 10 ธ.ค. 2569) — ความคลาดเคลื่อน/ชื่อยาวต้องอ่านออกไม่ใช่ตัดด้วย … ทันที */
+.cl-t td:not(.cl-st) > span { display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
+
+/* ── ช่องสถานะใบ: บรรทัดบน = สถานะ · บรรทัดล่าง = วันที่ + ชื่อคนลง (ตัวเล็ก 1 บรรทัด) ──
+   กดได้ทั้งช่อง → เมนู 4 สถานะ (กล่องลอยระดับ body เพราะตารางเลื่อนได้ กล่องในตารางจะถูกตัดขอบ) */
+.cl-st { padding: 3px 4px !important; }
+.cst-b { display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left;
+  font: inherit; cursor: pointer; padding: 3px 7px 4px; border: 1px solid transparent;
+  border-radius: 8px; background: transparent; }
+.cst-b:hover { background: #f0fdfa; border-color: #99f6e4; }
+.cst-b.on { background: #f0fdfa; border-color: #2dd4bf; }
+.cst-t { display: flex; align-items: center; gap: 5px; font-weight: 700; font-size: 13.5px;
+  white-space: nowrap; }
+.cst-c { margin-left: auto; color: #94a3b8; font-size: 10px; }
+.cst-s { font-size: 11.5px; color: #94a3b8; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.cst-returned .cst-t { color: #15803d; }
+.cst-none .cst-t { color: #b45309; }
+/* D/C ไม่ได้รับคืน: ปิดงานแล้วแต่ไม่ใช่ "คืนแล้ว" และไม่ใช่ใบที่ยกเลิก — ต้องแยกออกจากทั้งสองสี */
+.cst-dc .cst-t { color: #7c3aed; }
+.cst-canceled .cst-t { color: #9ca3af; }
+
+.cst-menu { position: fixed; z-index: 90; min-width: 236px; display: flex; flex-direction: column;
+  gap: 2px; padding: 6px; background: #fff; border: 1px solid #ccfbf1; border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .2); }
+.cst-menu[hidden] { display: none !important; }
+.cst-mh { font-size: 11.5px; color: #94a3b8; padding: 2px 10px 4px; }
+.cst-mi { display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 10px;
+  font: inherit; font-size: 13.5px; line-height: 1.45; cursor: pointer; white-space: nowrap;
+  border: 0; border-radius: 8px; background: transparent; color: #0f172a; }
+.cst-mi:hover { background: #f0fdfa; }
+.cst-mi.on { font-weight: 700; color: #0f766e; background: #f0fdfa; }
+.cst-mk { width: 14px; flex: 0 0 14px; color: #0d9488; }
+
+/* ใบที่ยกเลิก = ไม่ถูกนับในตัวเลขไหนเลย ต้องดูออกตั้งแต่กวาดตา (เหมือนตารางในหน้าต่างรายงาน) */
+.cl-t tbody tr.cl-cx td { color: #94a3b8; background: #fafafa; }
+.cl-t tbody tr.cl-cx:hover td { background: #f1f5f9; }
+.cl-t tbody tr.cl-cx .cl-no { color: #94a3b8; text-decoration: line-through; }
+
+/* ใบค้างนาน (หน้ารายการของผู้ป่วยทั้งหมด) — ย้อมแถวอ่อน ๆ ไม่ใช่สีทึบทั้งตาราง */
+.cl-t tbody tr.cr-late td { background: #fef2f2; }
+.cl-t tbody tr.cr-late:hover td { background: #fee2e2; }
+.cl-t tbody tr.cr-late .cst-s { color: #b91c1c; font-weight: 600; }
+
+/* ── ปุ่มสร้างใบ + เมนูเลือกชนิดใบ (ท้ายแถวตัวกรอง ข้างปุ่มโหลดใหม่) ── */
+.cl-new { position: relative; display: inline-flex; }
+.cl-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: #fff; border: 1px solid #ccfbf1; border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .18); }
+.cl-menu[hidden] { display: none; }
+.cl-mi { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  text-align: left; padding: 7px 12px; font: inherit; cursor: pointer; white-space: nowrap;
+  border: 0; border-radius: 8px; background: transparent; color: #0f172a; }
+.cl-mi:hover { background: #f0fdfa; }
+.cl-mi-n { font-weight: 600; font-size: 14px; }
+.cl-mi-c { font-size: 12px; color: #94a3b8; white-space: nowrap; }
